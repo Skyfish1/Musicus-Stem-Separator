@@ -61,7 +61,7 @@ impl Mode {
             Self::Quality => models::FILE,
         }
     }
-    fn window(self) -> usize {
+    pub fn window(self) -> usize {
         if self == Self::Quality {
             4 * RATE
         } else {
@@ -221,12 +221,108 @@ pub fn worker_threads() -> usize {
         .clamp(1, 4)
 }
 
+pub fn gpu_trial() -> bool {
+    std::env::var("MUSICUS_GPU_TRIAL").as_deref() == Ok("1")
+}
+
+#[cfg(windows)]
+pub fn trial_runtime() -> Result<()> {
+    let dir = std::env::current_exe()?.parent().unwrap().join("DirectML");
+    for (file, hash) in [
+        (
+            "DirectML.dll",
+            "9c9e6d822561c6c41b90e6994b3e8857cf1d66dbfb1e0c4c799c7c89b4e92da1",
+        ),
+        (
+            "onnxruntime.dll",
+            "95366724919f4e95ecc60010912ed538ad9804b6683fbd0aad389749102834b9",
+        ),
+        (
+            "onnxruntime_providers_shared.dll",
+            "dea79756b1ef0deb317115aa5da45eca8946eafcf1be2dbd9fa3b309551faae5",
+        ),
+    ] {
+        let bytes = std::fs::read(dir.join(file))?;
+        if format!("{:x}", Sha256::digest(bytes)) != hash {
+            return Err(format!("Unexpected {file}").into());
+        }
+    }
+    // Load the checked DirectML dependency before ORT resolves its imports.
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn LoadLibraryExW(name: *const u16, h: usize, flags: u32) -> usize;
+    }
+    let path: Vec<_> = dir
+        .join("DirectML.dll")
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect();
+    // SAFETY: absolute NUL-terminated path, DLL directory and System32 only.
+    // The short-lived worker owns this module until exit.
+    if unsafe { LoadLibraryExW(path.as_ptr(), 0, 0x900) } == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    ort::init_from(dir.join("onnxruntime.dll"))?
+        .with_telemetry(false)
+        .commit();
+    Ok(())
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub fn gpu_session(data: &[u8]) -> ort::Result<Model> {
+    gpu_session_options(data, false)
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn gpu_session_options(data: &[u8], _decoder: bool) -> ort::Result<Model> {
+    use ort::ep;
+    #[cfg(target_os = "macos")]
+    let ep = ep::CoreML::default()
+        .with_compute_units(ep::coreml::ComputeUnits::CPUAndGPU)
+        .with_low_precision_accumulation_on_gpu(false)
+        .with_model_format(ep::coreml::ModelFormat::NeuralNetwork)
+        .build();
+    #[cfg(windows)]
+    let ep = ep::DirectML::default()
+        .with_performance_preference(ep::directml::PerformancePreference::HighPerformance)
+        .build();
+    let builder = Model::builder()?
+        .with_intra_threads(worker_threads())?
+        .with_inter_threads(1)?
+        .with_parallel_execution(false)?
+        .with_memory_pattern(false)?;
+    #[cfg(windows)]
+    let builder = if _decoder {
+        builder.with_config_entry("ep.dml.disable_graph_fusion", "1")?
+    } else {
+        builder
+    };
+    #[cfg(windows)]
+    let builder = if let Some(path) = std::env::var_os("MUSICUS_DML_PROFILE") {
+        builder.with_profiling(PathBuf::from(path))?
+    } else {
+        builder
+    };
+    builder
+        .with_execution_providers([ep.error_on_failure()])?
+        .commit_from_memory(data)
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn gpu_session(_: &[u8]) -> ort::Result<Model> {
+    Err(ort::Error::new("No GPU trial on this platform"))
+}
+
 pub(crate) fn network(name: &str, hash: &str) -> Result<Model> {
     read_model(name, |src| {
         let mut data = Vec::new();
         src.take(180_000_000).read_to_end(&mut data)?;
         if format!("{:x}", Sha256::digest(&data)) != hash {
             return Err(format!("{name} failed its file check.").into());
+        }
+        if matches!(name, FAST_MODEL | SIX_MODEL) && gpu_trial() {
+            return Ok(gpu_session(&data)?);
         }
         let load = || -> ort::Result<Model> {
             Model::builder()?
@@ -239,7 +335,52 @@ pub(crate) fn network(name: &str, hash: &str) -> Result<Model> {
         Ok(load()?)
     })
 }
-fn run_ht(model: &mut Model, mode: Mode, x: &[Frame]) -> Result<Vec<Vec<Frame>>> {
+#[cfg(windows)]
+fn split_ht(mode: Mode) -> Result<[Model; 3]> {
+    // Evaluate the original transforms and transformer on CPU. The six-stem
+    // time decoder also stays on CPU to preserve quiet piano estimates.
+    let (variant, hashes) = match mode {
+        Mode::Fast => (
+            "both",
+            [
+                "49d3e525060f095cfd5dc5e945c969f76896cc2eeab10f9c3b66df305b776f39",
+                "cfb5dee845ced26ba906fdc1dbbad22c0cd22503e3b00b7ed9c31fa14f9170aa",
+                "005bb8025d0ebe3134907ae7dea7b071aa1f16cc5695aaa84c724d95124d37e8",
+            ],
+        ),
+        Mode::Six => (
+            "freq",
+            [
+                "34ea3498c42e753b30eaec60ee965ab4334eec32b7b54e6e563c1d3c132ecad0",
+                "b75bc570873bd2af2e32002aad0d62157727401c7448fb844cc233159e6bae7b",
+                "d26541d66566ab886481b5fff22a862deb342b0b42ca7ac4f23e185b7f269242",
+            ],
+        ),
+        _ => return Err("Expected HT mode".into()),
+    };
+    let load = |i: usize, part: &str| -> Result<Model> {
+        let name = format!("{}-{part}.onnx", mode.key());
+        let data = std::fs::read(std::env::current_exe()?.with_file_name(name))?;
+        if format!("{:x}", Sha256::digest(&data)) != hashes[i] {
+            return Err("Unexpected split graph".into());
+        }
+        if i == 1 && gpu_trial() {
+            return Ok(gpu_session_options(&data, true)?);
+        }
+        Ok(Model::builder()?
+            .with_intra_threads(worker_threads())
+            .map_err(|e| e.to_string())?
+            .with_intra_op_spinning(false)
+            .map_err(|e| e.to_string())?
+            .commit_from_memory(&data)?)
+    };
+    Ok([
+        load(0, &format!("{variant}in"))?,
+        load(1, &format!("{variant}out"))?,
+        load(2, "post")?,
+    ])
+}
+fn run_ht(models: &mut [Model], mode: Mode, x: &[Frame]) -> Result<Vec<Vec<Frame>>> {
     let n = mode.window();
     let mut input = vec![0f32; 2 * n];
     for (i, &[l, r]) in x.iter().enumerate() {
@@ -247,7 +388,15 @@ fn run_ht(model: &mut Model, mode: Mode, x: &[Frame]) -> Result<Vec<Vec<Frame>>>
         input[n + i] = r
     }
     let tensor = TensorRef::from_array_view(([1usize, 2, n], input.as_slice()))?;
-    let outputs = model.run(ort::inputs!["mix"=>tensor])?;
+    let outputs = match models {
+        [model] => model.run(ort::inputs!["mix"=>tensor])?,
+        [pre, core, post] => {
+            let front = pre.run(ort::inputs![tensor])?;
+            let y = core.run(front.into_iter().collect::<Vec<_>>())?;
+            post.run(y.into_iter().collect::<Vec<_>>())?
+        }
+        _ => return Err("Invalid HT pipeline".into()),
+    };
     let (shape, data) = outputs["stems"].try_extract_tensor::<f32>()?;
     if **shape != [1, mode.names().len() as i64, 2, n as i64] {
         return Err("Unexpected HT-Demucs output layout.".into());
@@ -282,7 +431,21 @@ pub fn worker(mode: Mode) -> Result<()> {
     if mode == Mode::Quality {
         return Err("Use the separate musicus-deformer worker for this mode.".into());
     }
+    #[cfg(windows)]
+    // Diagnostic control: load the same ORT DLL on CPU without registering DML.
+    if gpu_trial() || std::env::var("MUSICUS_HT_CPU_ORT122").as_deref() == Ok("1") {
+        trial_runtime()?;
+    } else {
+        Runtime::init()?;
+    }
+    #[cfg(not(windows))]
     let _rt = Runtime::init()?;
+    #[cfg(windows)]
+    if gpu_trial() || (!gpu_trial() && std::env::var("MUSICUS_HT_CPU_SPLIT").as_deref() == Ok("1"))
+    {
+        let mut stages = split_ht(mode)?;
+        return process_windows(mode, |pcm, _| run_ht(&mut stages, mode, pcm));
+    }
     let mut ht = network(
         mode.asset(),
         if mode == Mode::Fast {
@@ -291,7 +454,9 @@ pub fn worker(mode: Mode) -> Result<()> {
             SIX_SHA
         },
     )?;
-    process_windows(mode, |pcm, _| run_ht(&mut ht, mode, pcm))
+    process_windows(mode, |pcm, _| {
+        run_ht(std::slice::from_mut(&mut ht), mode, pcm)
+    })
 }
 
 pub fn process_windows(
@@ -344,6 +509,12 @@ impl<'a> Pipe<'a> {
             std::env::current_exe()?
         };
         let mut cmd = Command::new(executable);
+        // The GUI selects DirectML per job. MIDI always stays on CPU.
+        cmd.env_remove("MUSICUS_GPU_TRIAL");
+        #[cfg(windows)]
+        if task.gpu && matches!(key, "fast" | "six" | "quality") {
+            cmd.env("MUSICUS_GPU_TRIAL", "1");
+        }
         cmd.arg("--musicus-worker")
             .arg(key)
             .stdin(Stdio::piped())

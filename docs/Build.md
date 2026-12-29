@@ -6,7 +6,7 @@
 
 The source archive is independent of Musicus Studio. Extract it into a writable folder and work in the directory containing `Cargo.toml`. Use Rust 1.90 or newer with Cargo, Python 3.11 or newer for the packaging scripts, CMake and a C/C++ toolchain for the bundled Opus decoder. Python is only used during packaging and optional reference tests. Keep `Cargo.lock` and the local Matroska patch in `vendor`.
 
-**macOS 13.3 or newer on Apple Silicon** requires the Apple command-line developer tools. Build the arm64 app on a Mac.
+**macOS 13.3 or newer on Apple Silicon** requires the Apple command-line developer tools. Build the arm64 app on a Mac with the macOS 15 SDK or newer. The Metal backend requires macOS 15 at runtime. Earlier supported systems use the CPU.
 
 ```sh
 python3 scripts/bundle.py mac
@@ -15,10 +15,11 @@ python3 scripts/bundle.py mac
 **Windows x64** uses the MSVC toolchain by default when running on Windows. Use an x64 developer terminal with Visual Studio C++ Build Tools and the Windows SDK. Make sure Python, Rust and CMake are on PATH.
 
 ```powershell
-py -3.11 scripts/bundle.py win
+py -3.11 -m pip install onnx==1.19.1
+py -3.11 scripts/gpu_trial.py --out dist
 ```
 
-The Windows release provided here was cross-compiled on a Mac with the Rust `x86_64-pc-windows-gnu` target, the MinGW-w64 C/C++ toolchain and `x86_64-w64-mingw32-windres`. On this host, `python3 scripts/bundle.py win` selects GNU. The macOS build script signs the executable and framework locally. The Windows executable embeds its models and unpacks the checked runtime DLLs into a per-job temporary directory. Retain the accompanying licenses.
+This builds the GPU package including the six checked HT-Demucs partitions and DirectML runtime. The script retains the development filename Musicus-Windows-GPU-Trial.zip. The simpler `scripts/bundle.py win` command creates a CPU package without those sidecars. The published Windows package uses the native MSVC build. Its app version strings were updated to 1.4.0 after compilation. The measured DeFormer executable is unchanged. The macOS build script signs the executable and framework locally. The Windows executable embeds its models and unpacks the checked runtime DLLs into a per-job temporary directory. Retain the accompanying licenses.
 
 The build script downloads two pinned HT-Demucs models and the selected platform runtime on the first build and checks SHA-256. The three Dettato graphs and the sample bank are supplied with the source. Cargo fetches its locked dependencies. The default output is `dist/` inside the source directory. Pass `--out PATH` to choose another folder. To reuse verified files, rerun with `--offline` after a successful build. `CARGO_TARGET_DIR` determines the cache location. DeFormer-M is never fetched by the build. The optional helper is built alongside the app. Run `cargo build --release --bins --locked` before development use if you want the helper. To compile just the application without the noncommercial helper, use `cargo build --release --locked --bin musicus-stems`.
 

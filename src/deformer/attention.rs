@@ -2,6 +2,15 @@
 //! Port of Meta DeFormer-M, modified for native bounded-memory inference.
 use super::{Row, Weights, math::*};
 
+#[cfg(windows)]
+static CACHE: std::sync::Mutex<Option<super::directml::Graphs>> = std::sync::Mutex::new(None);
+
+#[cfg(windows)]
+pub(super) fn release_graphs() {
+    // All decoder threads have joined. Release DirectML before process teardown.
+    drop(CACHE.lock().unwrap().take());
+}
+
 pub(super) struct Attention<'a> {
     width: usize,
     length: usize,
@@ -155,6 +164,123 @@ pub(super) fn parallel(
                     op(r, &mut ws)
                 }
             });
+        }
+    });
+}
+
+#[cfg(all(test, target_os = "macos", target_arch = "aarch64"))]
+pub(super) static METAL_USED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+pub(super) static FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+impl Attention<'_> {
+    #[cfg(any(test, windows))]
+    pub(super) fn shape(&self) -> (usize, usize) {
+        (self.length, self.width)
+    }
+    #[cfg(any(test, windows, all(target_os = "macos", target_arch = "aarch64")))]
+    pub(super) fn params<'a>(&'a self, mlp: Option<&'a Mlp>) -> Vec<&'a [f32]> {
+        let a = self;
+        let mut args = vec![
+            a.norm.0, a.norm.1, a.qkv.0, a.qkv.1, a.qscale, a.kscale, &a.cos, &a.sin, a.output.0,
+            a.output.1,
+        ];
+        if let Some(m) = mlp {
+            args.extend([m.norm.0, m.norm.1, m.l1.0, m.l1.1, m.l2.0, m.l2.1]);
+        }
+        args
+    }
+}
+
+/// Run independent sequences in bounded batches. Only Boost opts in by default.
+pub(super) fn sequences(
+    x: &mut [f32],
+    threads: usize,
+    a: &Attention,
+    mlp: Option<&Mlp>,
+) -> crate::Result<()> {
+    let row = a.width * a.length;
+    assert_eq!(x.len() % row, 0);
+    #[cfg(windows)]
+    if crate::engine::gpu_trial() {
+        // A trial must fail visibly rather than time the CPU under a GPU label.
+        // Share one set of DirectML sessions across parallel decoder slots.
+        let mut cache = CACHE.lock().unwrap();
+        return cache
+            .get_or_insert_with(Default::default)
+            .run(x, a, mlp, true);
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        use std::sync::atomic::Ordering;
+
+        let enabled = match std::env::var("MUSICUS_DEFORMER").as_deref() {
+            Ok("cpu") => false,
+            Ok("metal") => true,
+            _ => threads > 1,
+        };
+        if enabled && !FAILED.load(Ordering::Relaxed) {
+            let batch = match (a.length, a.width, mlp.is_some()) {
+                (2088, 768, false) | (2232, 768, true) => 3,
+                (348, 768 | 256, true) => 16,
+                _ => 0,
+            };
+            if batch > 0 && a.head == 64 {
+                let args = a.params(mlp);
+                let ptrs: Vec<_> = args.iter().map(|v| v.as_ptr()).collect();
+                let sizes: Vec<_> = args.iter().map(|v| v.len()).collect();
+                unsafe extern "C" {
+                    fn musicus_metal(
+                        x: *mut f32,
+                        rows: i32,
+                        t: i32,
+                        d: i32,
+                        args: *const *const f32,
+                        sizes: *const usize,
+                    ) -> bool;
+                }
+                // The native graph cache is shared. Serialize calls even in parallel tests.
+                static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+                let _guard = LOCK.lock().unwrap();
+                for chunk in x.chunks_mut(batch * row) {
+                    if FAILED.load(Ordering::Relaxed) {
+                        run_cpu(chunk, threads, a, mlp);
+                        continue;
+                    }
+                    // SAFETY: fixed shapes above, buffer lengths checked in native code.
+                    // All storage remains live until the synchronous GPU call returns.
+                    if !unsafe {
+                        musicus_metal(
+                            chunk.as_mut_ptr(),
+                            (chunk.len() / row) as i32,
+                            a.length as i32,
+                            a.width as i32,
+                            ptrs.as_ptr(),
+                            sizes.as_ptr(),
+                        )
+                    } {
+                        FAILED.store(true, Ordering::Relaxed);
+                        eprintln!("DeFormer Metal unavailable, continuing on CPU");
+                        run_cpu(chunk, threads, a, mlp);
+                    } else {
+                        #[cfg(test)]
+                        METAL_USED.store(true, Ordering::Relaxed);
+                    }
+                }
+                return Ok(());
+            }
+        }
+    }
+    run_cpu(x, threads, a, mlp);
+    Ok(())
+}
+fn run_cpu(x: &mut [f32], threads: usize, a: &Attention, mlp: Option<&Mlp>) {
+    parallel(x, a.width * a.length, threads, |v, ws| {
+        a.run(v, ws);
+        if let Some(m) = mlp {
+            m.run(v, ws)
         }
     });
 }

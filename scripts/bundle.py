@@ -148,7 +148,7 @@ def package_directory(src,archive,prefix):
         for path in sorted(src.rglob("*")):
             if path.is_file() and path.name!=".DS_Store":z.write(path,prefix+"/"+path.relative_to(src).as_posix())
 def package_source(dest):
-    paths=[ROOT/file for file in ["Cargo.toml","Cargo.lock","LICENSE","CREDITS.md","README.md",".gitignore"]]
+    paths=[ROOT/file for file in ["build.rs","Cargo.toml","Cargo.lock","LICENSE","CREDITS.md","README.md",".gitignore"]]
     for sub in ["src","assets","tests","scripts","docs","vendor",".cargo"]:
         paths.extend(p for p in (ROOT/sub).rglob("*") if p.is_file() and "__pycache__" not in p.parts
                      and p.name not in {".DS_Store","audio_template.py"} and p.suffix.lower() not in {".pyc",".tmp",".pt",".pth",".safetensors"})

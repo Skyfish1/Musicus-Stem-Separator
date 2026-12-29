@@ -98,6 +98,7 @@ pub(super) fn down(w: &Weights, x: &[f32], level: usize) -> (Vec<f32>, Vec<f32>)
     let (input, output) = SPECS[level];
     let (ci, co) = [(4, 256), (256, 768)][level];
     let mut skip = Vec::with_capacity(output.iter().sum::<usize>() * T * co);
+    let lanes = super::lanes();
     let mut offset = 0;
     for band in 0..3 {
         let (nf, no, k, s) = (input[band], output[band], KERNEL[band], STRIDE[band]);
@@ -105,62 +106,70 @@ pub(super) fn down(w: &Weights, x: &[f32], level: usize) -> (Vec<f32>, Vec<f32>)
         let (weight, bias) = w.pair(&format!("encoder.{level}.band_convs.{band}"));
         let weight = rearrange(weight, ci, k);
         let mut buf = vec![0.; no * T * co];
-        let mut temp = vec![0.; 8 * T * ci * k];
-        for (i, block) in buf.chunks_mut(8 * T * co).enumerate() {
-            let z = &mut temp[..block.len() / co * ci * k];
-            z.fill(0.);
-            for (r, row) in z.chunks_exact_mut(T * ci * k).enumerate() {
-                for j in 0..k {
-                    let idx = (i * 8 + r) * s + j;
-                    if idx < pad || idx >= nf + pad {
-                        continue;
-                    }
-                    let begin = (offset + idx - pad) * T * ci;
-                    let src = &x[begin..begin + T * ci];
-                    for (a, b) in src.chunks_exact(ci).zip(row.chunks_exact_mut(ci * k)) {
-                        b[j * ci..(j + 1) * ci].copy_from_slice(a);
+        super::parallel_rows(&mut buf, 8 * T * co, lanes, |start, rows| {
+            let mut temp = vec![0.; 8 * T * ci * k];
+            for (i, block) in rows.chunks_mut(8 * T * co).enumerate() {
+                let i = start + i;
+                let z = &mut temp[..block.len() / co * ci * k];
+                z.fill(0.);
+                for (r, row) in z.chunks_exact_mut(T * ci * k).enumerate() {
+                    for j in 0..k {
+                        let idx = (i * 8 + r) * s + j;
+                        if idx < pad || idx >= nf + pad {
+                            continue;
+                        }
+                        let begin = (offset + idx - pad) * T * ci;
+                        let src = &x[begin..begin + T * ci];
+                        for (a, b) in src.chunks_exact(ci).zip(row.chunks_exact_mut(ci * k)) {
+                            b[j * ci..(j + 1) * ci].copy_from_slice(a);
+                        }
                     }
                 }
+                linear(z, (&weight, bias), block, false);
             }
-            linear(z, (&weight, bias), block, false);
-        }
-        for j in 0..3 - band {
-            gated(
-                w,
-                &mut buf,
-                &format!("encoder.{level}.band_mixers.{band}.layers.{j}"),
-                co,
-            )
-        }
-        gelu(&mut buf);
+        });
+        super::parallel_rows(&mut buf, 12 * T * co, lanes, |_, rows| {
+            for j in 0..3 - band {
+                gated(
+                    w,
+                    rows,
+                    &format!("encoder.{level}.band_mixers.{band}.layers.{j}"),
+                    co,
+                )
+            }
+            gelu(rows);
+        });
         skip.extend_from_slice(&buf);
         offset += nf;
     }
     let (weight, bias) = w.pair(&format!("encoder.{level}.merge"));
     let weight = rearrange(weight, co, 9);
     let mut out = vec![0.; skip.len()];
-    let mut tmp = vec![0.; T * co * 9 * 4];
-    let size = output.iter().sum::<usize>();
-    for (i, block) in out.chunks_mut(T * co * 4).enumerate() {
-        let z = &mut tmp[..block.len() * 9];
-        z.fill(0.);
-        for (j, row) in z.chunks_exact_mut(T * co * 9).enumerate() {
-            for k in 0..3 {
-                let f = i * 4 + j + k;
-                if f == 0 || f > size {
-                    continue;
-                }
-                let src = &skip[(f - 1) * T * co..f * T * co];
-                for (t, dst) in row.chunks_exact_mut(9 * co).enumerate() {
-                    let a = t.saturating_sub(1) * co;
-                    let b = (t + 2).min(T) * co;
-                    let off = (3 * k + usize::from(t == 0)) * co;
-                    dst[off..off + b - a].copy_from_slice(&src[a..b]);
+    super::parallel_rows(&mut out, 4 * T * co, lanes, |start, rows| {
+        let mut tmp = vec![0.; T * co * 9 * 4];
+        let size = output.iter().sum::<usize>();
+        for (i, block) in rows.chunks_mut(T * co * 4).enumerate() {
+            let i = start + i;
+            let z = &mut tmp[..block.len() * 9];
+            z.fill(0.);
+            for (j, row) in z.chunks_exact_mut(T * co * 9).enumerate() {
+                for k in 0..3 {
+                    let f = i * 4 + j + k;
+                    if f == 0 || f > size {
+                        continue;
+                    }
+                    let src = &skip[(f - 1) * T * co..f * T * co];
+                    for (t, dst) in row.chunks_exact_mut(9 * co).enumerate() {
+                        let a = t.saturating_sub(1) * co;
+                        let b = (t + 2).min(T) * co;
+                        let off = (3 * k + usize::from(t == 0)) * co;
+                        dst[off..off + b - a].copy_from_slice(&src[a..b]);
+                    }
                 }
             }
+            linear(z, (&weight, bias), block, false);
         }
-        linear(z, (&weight, bias), block, false);
-    }
+    });
     (out, skip)
 }
 

@@ -25,6 +25,8 @@ mod art;
 mod dialogs;
 mod layout;
 mod mixer;
+#[cfg(windows)]
+mod gpu;
 #[cfg(test)]
 mod tests;
 
@@ -148,6 +150,8 @@ struct Separator {
     cover: TextureHandle,
     mode: Mode,
     boost: bool,
+    #[cfg(windows)]
+    gpu: gpu::Choice,
     source: Option<Session>,
     mix: Option<Session>,
     editing_source: bool,
@@ -184,7 +188,14 @@ struct Separator {
 impl Separator {
     fn new(ctx: &Context) -> Self {
         fonts(ctx);
+        #[cfg(windows)]
+        let gpu = gpu::Choice::detect();
         Self {
+            #[cfg(windows)]
+            boost: gpu.enabled,
+            #[cfg(windows)]
+            gpu,
+            #[cfg(not(windows))]
             boost: false,
             lang: Lang::default(),
             cover: ctx.load_texture("Ribbon", art::cover(1600, 580), TextureOptions::LINEAR),
@@ -243,7 +254,14 @@ impl Separator {
         }
         self.dialog = None;
         self.transport.pause();
-        let task = Arc::new(Task::for_inference(self.boost));
+        let task = Task::for_inference(self.boost);
+        #[cfg(windows)]
+        let task = {
+            let mut task = task;
+            task.gpu = matches!(kind, Action::Separate(mode) if self.gpu.selected(mode));
+            task
+        };
+        let task = Arc::new(task);
         let child = task.clone();
         let (send, result) = mpsc::channel();
         match std::thread::Builder::new()

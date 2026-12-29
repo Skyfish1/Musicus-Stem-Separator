@@ -2,9 +2,23 @@
 
 [Back to Musicus](../README.md) · [Model sources and licenses](../CREDITS.md)
 
-The app runs the separation and transcription models on the CPU. Each job uses a local worker process. Inputs stay on the computer. The UI has no recorder. The macOS build targets arm64. The Windows package targets x86-64. Tests below describe a development Mac with Apple Silicon. Windows execution, Bitwig playback and interactive opening of the generic GarageBand export are still unverified. Preserve individual WAVs for projects you intend to edit.
+Audio stays on the computer. Mac packages target Apple Silicon and Windows packages target x64. The figures below measure inference. Playback in individual DAWs remains a separate check.
 
-The numerical results below are historical measurements from version 1.1. Version 1.2 moves DeFormer into a separate executable and downloads its checkpoint only on request.
+## Windows GPU benchmarks
+
+Windows x64, native MSVC build, Ryzen 7 7800X3D, GeForce RTX 5070 Ti 16 GB, NVIDIA driver 621.40, balanced power plan, four CPU workers. The GPU runs used DirectML with Boost. Timings include worker transfers and exclude model loading, import and export.
+
+| Separation mode | Stereo window | CPU | GPU + Boost | Throughput gain |
+| --- | ---: | ---: | ---: | ---: |
+| Fast | 7.8 s | 1.586 s | 1.133 s | 1.40× |
+| Guitar & piano | 7.8 s | 1.569 s | 1.250 s | 1.26× |
+| DeFormer-M | 4 s | 578.06 s | 33.46 s | **17.28×** |
+
+The HT-Demucs rows average two warm passes after a first run. The DeFormer row compares the first optimized GPU window, including graph setup, with a previously recorded CPU reference for the same audio. The next overlapping GPU window took 32.22 seconds. Processing both took 65.67 seconds, down from 122.81 seconds on the earlier GPU implementation. Reusing input bindings, overlapping preparation with GPU work and processing independent encoder rows and decoder slots in parallel reduced wall time by 46.5%. Boost can use more memory and power.
+
+Both optimized GPU windows matched the earlier GPU output byte for byte. All twelve stems of the first window passed the CPU comparison. The second had no CPU reference. Each HT-Demucs mode passed on five selected windows. Every tested stem had relative RMS error below 0.0002 and maximum absolute sample difference below 0.0001. Model weights, precision, attention length and overlap remained unchanged. No full song or listening test was performed. Results vary with hardware, drivers and system load.
+
+The Windows app starts with GPU and Boost when the runtime files are present and nvidia-smi reports one NVIDIA device, a GeForce RTX 5070 Ti with at least 5120 MiB free. Other configurations start on CPU. You can still try GPU manually. The startup check does not continuously monitor memory. For a local comparison, drag a recording onto **Test Fast and six.cmd** or **Test DeFormer.cmd**. The latter requires the optional checkpoint. The scripts print the report path and can start the app with the modes that passed.
 
 ## Universal Studio Bundle checks
 
@@ -58,3 +72,30 @@ End users need neither Python nor PyTorch. Only Best quality needs an optional m
 4. For DeFormer, place the upstream source in `target/deformer/DeFormer` and the original checkpoint in `target/deformer/checkpoints/deformer_m.pt`. This developer fixture is separate from the app’s per-user model folder. `python3 scripts/reference.py input.wav --start 8` requires four full seconds of stereo audio after the offset. `cargo test --release --bin musicus-deformer native_layers -- --ignored --test-threads=1` checks selected layers. The separate `native_full` comparison is very slow. Set `CARGO_TARGET_DIR` consistently in the shell if using a custom cache location.
 
 Test recordings, private transcriptions and local Python environments are excluded from the distribution.
+
+## Apple Silicon benchmark
+
+Apple M4, macOS 27.3.1, release build, one four-second stereo fixture, twelve stems, one run per backend. The background GDNC export stayed paused throughout both runs. Timing starts after checkpoint loading and includes the first Metal graph setup. It excludes file decoding, export and MIDI.
+
+| Backend | Wall time | Combined relative RMS error against upstream |
+| --- | ---: | ---: |
+| CPU, four workers | 351.19 s | 4.58 × 10⁻⁶ |
+| Metal FP32 with CPU encoder and reconstruction | 248.80 s | 1.18 × 10⁻⁶ |
+
+Metal took 29.2% less time (1.41× throughput). All twelve outputs passed the per-stem comparison. Combined relative RMS difference between backends was 5.25 × 10⁻⁶. These timings cover one window on one Mac. They do not measure sustained throughput or separation quality on other recordings.
+
+With the reference fixture and checkpoint described above, run from the source directory with GPU access and the same CARGO_TARGET_DIR for both tests.
+
+```sh
+export MUSICUS_WORKER_THREADS=4 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+cargo test --release --locked --bin musicus-deformer metal_layers -- --ignored --nocapture
+for backend in cpu metal; do
+  MUSICUS_DEFORMER=$backend cargo test --release --locked --bin musicus-deformer native_full -- --ignored --nocapture
+done
+```
+
+Use MUSICUS_DEFORMER=cpu to force CPU inference for a Boost comparison. The Metal test requires a supported device and fails if it falls back to CPU.
+
+## Developer graph checks
+
+The four parameter-free ONNX graphs were checked against the corresponding Rust layers using CPU ONNX Runtime on macOS. To repeat with the local fixtures, set ORT_DYLIB_PATH to the absolute runtime library path and use `cargo test --locked --release --bin musicus-deformer graph_layers -- --ignored --nocapture`. This test does not exercise a Windows driver.

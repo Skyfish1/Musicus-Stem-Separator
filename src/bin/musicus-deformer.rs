@@ -9,10 +9,19 @@ fn run() -> Result<()> {
     if !models::installed() {
         return Err("Install DeFormer-M from the Musicus logo before using Best quality.".into());
     }
+    #[cfg(windows)]
+    if engine::gpu_trial() {
+        engine::trial_runtime()?;
+    }
     let weights = deformer::Weights::open(std::fs::File::open(path)?)?;
-    engine::process_windows(engine::Mode::Quality, |pcm, tick| {
-        Ok(deformer::separate(&weights, pcm, tick))
-    })
+    let result = engine::process_windows(engine::Mode::Quality, |pcm, tick| {
+        deformer::separate(&weights, pcm, tick)
+    });
+    #[cfg(windows)]
+    if engine::gpu_trial() {
+        deformer::release_graphs();
+    }
+    result
 }
 fn main() {
     if std::env::args_os().nth(1).as_deref() == Some("--musicus-worker".as_ref())

@@ -1,8 +1,10 @@
-# Musicus Stem Separator 1.3
+# Musicus Stem Separator 1.4.0
 
-[Watch the 40-second demo on YouTube](https://youtu.be/nWQdiPyEX-0) · [Download Musicus for Mac and Windows](https://github.com/Skyfish1/Musicus-Stem-Separator/releases/tag/v1.3.0)
+[Watch the 40-second demo on YouTube](https://youtu.be/nWQdiPyEX-0) · [Download Musicus for Mac and Windows](https://github.com/Skyfish1/Musicus-Stem-Separator/releases/tag/v1.4.0)
 
-Split a recording into stems, listen to each part and turn selected tracks into editable MIDI. Choose individual formats or take the whole session to your DAW with the Universal Studio Bundle. Audio processing runs locally on the CPU.
+Split a recording into stems, listen to each part and turn selected tracks into editable MIDI. Choose individual formats or take the whole session to your DAW with the Universal Studio Bundle. Audio processing runs locally.
+
+**New in 1.4.0 — GPU acceleration.** DeFormer-M processed a four-second stereo excerpt in **33.46 seconds on a GeForce RTX 5070 Ti** with GPU + Boost, compared with **578.06 seconds** on a Ryzen 7 7800X3D using four CPU workers. That is **17.28× the throughput** for this window, excluding model loading. All twelve stems passed the numerical comparison. [See the measurements and limits](docs/QA.md#windows-gpu-benchmarks).
 
 [English guide](docs/Guide.md#english-guide) · [Deutsches Handbuch](docs/Guide.md#schnellstart) · [Build from source](docs/Build.md) · [Command line](docs/Guide.md#command-line) · [Credits](CREDITS.md)
 
@@ -15,9 +17,15 @@ Choose your platform under **Releases** on GitHub. Download the application ZIP 
 | Platform | Download | Launch |
 | --- | --- | --- |
 | Apple Silicon, macOS 13.3 or later | `Musicus-Stem-Separator-macOS.zip` | Drag **Musicus Stem Separator.app** to Applications and open it. |
-| Windows x64 | `Musicus-Stem-Separator-Windows-x64.zip` | Keep the extracted folder together and run **Musicus Stem Separator.exe**. Leave **musicus-deformer.exe** beside it. |
+| Windows x64 | `Musicus-Stem-Separator-Windows-x64.zip` | Keep the extracted folder together and run **Musicus Stem Separator.exe**. Keep the helper, six ONNX files and DirectML folder beside it. |
 
 The Mac app is ad-hoc signed and unnotarized. Windows binaries are unsigned. Your system may block launch. Verify the ZIP against the release’s `SHA256SUMS.txt` with `shasum -a 256 filename.zip` on macOS or `Get-FileHash filename.zip` in PowerShell. Only open software from a source you trust. [Test coverage and platform limits](docs/QA.md)
+
+## Choose a processing device
+
+- **Windows** — Select **GPU** and **Boost** at the lower left for maximum throughput. DirectML accelerates Fast, Guitar & piano and DeFormer-M. The device button switches between GPU and CPU. Eco uses one CPU worker and Boost allows up to four. GPU jobs also use the CPU. If separation fails, switch to CPU and retry.
+- **Apple Silicon** — Select **Boost** for Metal acceleration of DeFormer-M on macOS 15 or later. Eco, earlier supported systems, Fast and Guitar & piano use CPU inference.
+- **Both platforms** — MIDI transcription stays on the CPU. Try a short passage before committing to a long twelve-stem job. A complete song can still take considerable time.
 
 ## First launch
 

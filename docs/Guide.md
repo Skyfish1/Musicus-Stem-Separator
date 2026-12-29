@@ -17,7 +17,7 @@ DeFormer-M ist optional und nur für nichtkommerzielle Nutzung vorgesehen. Klick
 
 ### Rechenzeit und Bedienung
 
-**Eco · CPU** unten links ist voreingestellt. Ein Rechenthread pro Modell begrenzt die Last. **Boost** erlaubt bis zu vier und kann den Rechner stärker erwärmen. Der Schalter gilt für die nächste Berechnung. Die App startet jedes Mal in Eco. **Pause** hält nach dem laufenden Rechenblock an. Warte auf **Pausiert**, bevor du von einer unterbrochenen Berechnung ausgehst. **Fortsetzen** macht an dieser Stelle weiter. **Abbrechen** beendet den Worker und lässt die vorherige fertige Fassung bestehen. Der Zwischenstand liegt im Arbeitsspeicher. Vor dem Schließen exportieren.
+Unter Windows wählst du unten links **GPU** oder **CPU** für die Trennung. **Eco** nutzt einen CPU-Thread, **Boost** bis zu vier. Für die höchste gemessene Geschwindigkeit wähle **GPU** und **Boost**. Bei einem GPU-Fehler auf CPU umschalten und erneut starten. Auf Apple Silicon ab macOS 15 nutzt Boost bei DeFormer-M zusätzlich Metal. MIDI bleibt auf der CPU. Die Auswahl gilt für die nächste Berechnung. **Pause** hält nach dem laufenden Rechenblock an. Warte auf **Pausiert**, bevor du von einer unterbrochenen Berechnung ausgehst. **Fortsetzen** macht an dieser Stelle weiter. **Abbrechen** beendet den Worker und lässt die vorherige fertige Fassung bestehen. Der Zwischenstand liegt im Arbeitsspeicher. Vor dem Schließen exportieren.
 
 | Modus | Ergebnis | Wofür er sich anbietet |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ DeFormer-M is optional and restricted to noncommercial use. Select **Musicus →
 
 Choose **EN** at the top. Drop a song, select a passage and click **Separate stems**. Choose **Fast** for drums, bass, vocals and the remaining mix. **Guitar & piano** adds two outputs. **Best quality** runs DeFormer-M with twelve possible sources. Start with a short passage. You can also open up to twelve aligned files and go straight to the mixer.
 
-**Eco** uses one inference thread by default. Click the lower-left switch before a job to opt into **Boost** with up to four. **Pause** waits for the current processing block. **Resume** keeps the work in memory. **Cancel** stops the job. Save before closing the app.
+On Windows, choose **GPU** or **CPU** at the lower left before starting separation. **Eco** uses one CPU worker and **Boost** allows up to four. For the fastest measured DeFormer-M setting choose **GPU** and **Boost**. If a GPU job fails, select CPU and retry. On Apple Silicon with macOS 15 or later, Boost also uses Metal for DeFormer-M. MIDI stays on the CPU. **Pause** waits for the current processing block. **Resume** keeps the work in memory. **Cancel** stops the job. Save before closing the app.
 
 Click names to rename tracks. Click the triangle to audition one, **M** to mute, **S** to combine solos, **A** to compare with the input and **N** to transcribe or audition MIDI. Drag a range, **L** loops it, **Z** zooms. A new selection in the mixer affects listening only.
 

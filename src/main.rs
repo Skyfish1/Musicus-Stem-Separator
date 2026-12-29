@@ -13,7 +13,7 @@ mod ui;
 #[allow(dead_code)]
 mod widgets;
 
-const USAGE: &str = "--split fast|six|quality INPUT OUTPUT_DIR [START_SEC END_SEC] [--midi|--midi-fast] [--bpm N] [--key Dm|none] [--boost]\n--collect OUTPUT_DIR AUDIO1 AUDIO2 ... [--midi] or --midi OUTPUT_DIR AUDIO... [--quick] [--raw-notes] [--skip-quiet] [--bpm N] [--key Dm|none]\n--analyze AUDIO...\nExport options: --bundle (split/collect), --title NAME --meter 4/4|3/4|6/8|12/8\n--boost allows up to four inference threads. Default is Eco (one).";
+const USAGE: &str = "--split fast|six|quality INPUT OUTPUT_DIR [START_SEC END_SEC] [--midi|--midi-fast] [--bpm N] [--key Dm|none] [--boost]\n--collect OUTPUT_DIR AUDIO1 AUDIO2 ... [--midi] or --midi OUTPUT_DIR AUDIO... [--quick] [--raw-notes] [--skip-quiet] [--bpm N] [--key Dm|none]\n--analyze AUDIO...\nExport options: --bundle (split/collect), --title NAME --meter 4/4|3/4|6/8|12/8\n--boost allows up to four inference threads and DeFormer GPU acceleration on supported Macs. Default is Eco (one).";
 fn cli(input: &[OsString]) -> Result<()> {
     let midi_only = input[0] == "--midi";
     let mut midi = midi_only;

@@ -90,6 +90,8 @@ struct Pause {
 #[derive(Default)]
 pub struct Task {
     boost: bool,
+    #[cfg(windows)]
+    pub gpu: bool,
     pause: Mutex<Pause>,
     resume: std::sync::Condvar,
     cancelled: AtomicBool,

@@ -73,11 +73,11 @@ fn native_layers() {
     Mlp::new(&w, "bottleneck.blocks.0.mlp").run(&mut h[..K * T * C], &mut ws);
     compare("mlp", &h[..K * T * C], &sample("mlp"), 1e-4);
     drop(h);
-    let z = fuse(&w, &code, &skip1, 0, 3);
+    let z = fuse(&w, &code, &skip1, 0, 3).unwrap();
     verify("fused0", &z, C);
     let a = conv::up(&w, &z, 0, 0);
     verify("up0", &a, 256);
-    let b = fuse(&w, &a, &skip0, 1, 3);
+    let b = fuse(&w, &a, &skip0, 1, 3).unwrap();
     verify("fused1", &b, 256);
     let c = conv::up(&w, &b, 1, 0);
     verify("up1", &c, 4);
@@ -95,13 +95,37 @@ fn native_full() {
             last = n;
             eprintln!("{n}% after {:.2}s", timer.elapsed().as_secs_f32());
         }
-    });
-    let mut file = fs::File::create(target().join("separator/reference/native.bin")).unwrap();
+    })
+    .unwrap();
+    eprintln!("Window time {:.3}s", timer.elapsed().as_secs_f64());
+    let backend = std::env::var("MUSICUS_DEFORMER").unwrap_or_default();
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    if backend == "metal" {
+        assert!(attention::METAL_USED.load(std::sync::atomic::Ordering::Relaxed));
+        assert!(!attention::FAILED.load(std::sync::atomic::Ordering::Relaxed));
+    }
+    let file_name = match backend.as_str() {
+        "cpu" => "cpu4.bin",
+        "metal" => "metal.bin",
+        _ => "native.bin",
+    };
+    let mut file = fs::File::create(target().join("separator/reference").join(file_name)).unwrap();
     let mut flat = Vec::new();
     for row in &out {
         let a = bytemuck::cast_slice::<Frame, f32>(row);
         std::io::Write::write_all(&mut file, bytemuck::cast_slice(a)).unwrap();
         flat.extend_from_slice(a);
+    }
+    if backend == "metal" && target().join("separator/reference/cpu4.bin").exists() {
+        let cpu = sample("cpu4");
+        compare("GPU vs CPU", &flat, &cpu, 0.002);
+        for ((actual, expected), name) in flat
+            .chunks(WINDOW * 2)
+            .zip(cpu.chunks(WINDOW * 2))
+            .zip(crate::FINE)
+        {
+            compare(name, actual, expected, 0.035);
+        }
     }
     let reference = sample("reference");
     compare("overall", &flat, &reference, 0.002);
@@ -111,5 +135,72 @@ fn native_full() {
         .zip(crate::FINE)
     {
         compare(name, actual, expected, 0.035);
+    }
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[test]
+#[ignore = "Requires Metal and the DeFormer reference fixture"]
+fn metal_layers() {
+    compare_layers(true);
+}
+
+#[test]
+#[ignore = "Requires DeFormer fixture and ONNX runtime"]
+fn graph_layers() {
+    compare_layers(false);
+}
+
+fn compare_layers(metal: bool) {
+    let mut graphs = directml::Graphs::default();
+    if !metal {
+        ort::init_from(std::env::var_os("ORT_DYLIB_PATH").unwrap())
+            .unwrap()
+            .commit();
+    }
+    let w = weights();
+    for (prefix, k, n, d) in [
+        ("bottleneck.blocks.0.time_attn", K, T, C),
+        ("bottleneck.blocks.0.freq_attn", K, F, C),
+        ("fusions.0.attn", 2, T, C),
+        ("fusions.1.attn", 2, T, 256),
+    ] {
+        let a = Attention::new(&w, prefix, k, n);
+        let m = (!prefix.ends_with("time_attn"))
+            .then(|| Mlp::new(&w, &format!("{}.mlp", prefix.rsplit_once('.').unwrap().0)));
+        let mut x = sample("attention");
+        x.resize(k * n * d, 0.1);
+        let mut expected = x.clone();
+        let mut work = Work::default();
+        a.run(&mut expected, &mut work);
+        if let Some(m) = &m {
+            m.run(&mut expected, &mut work)
+        }
+        if metal {
+            #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+            {
+                attention::METAL_USED.store(false, std::sync::atomic::Ordering::Relaxed);
+                sequences(&mut x, 4, &a, m.as_ref()).unwrap();
+                assert!(attention::METAL_USED.load(std::sync::atomic::Ordering::Relaxed));
+            }
+        } else {
+            graphs.run(&mut x, &a, m.as_ref(), false).unwrap();
+        }
+        compare(prefix, &x, &expected, 1e-4);
+    }
+}
+
+#[test]
+fn row_partitions_cover_tails_exactly() {
+    for n in [0, 1, 9, 75, 257] {
+        for threads in 1..=4 {
+            let mut data = vec![-1.; n];
+            parallel_rows(&mut data, 8, threads, |start, chunk| {
+                for (i, x) in chunk.iter_mut().enumerate() {
+                    *x = (start * 8 + i) as f32;
+                }
+            });
+            assert!(data.iter().enumerate().all(|(i, &x)| x == i as f32));
+        }
     }
 }

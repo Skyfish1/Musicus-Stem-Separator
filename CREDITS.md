@@ -6,13 +6,13 @@ This build includes parts licensed for **noncommercial use**. It runs locally. I
 
 Copyright © Meta Platforms, Inc. and affiliates. Or Tal and Yossi Adi, *DeFormer — Latent-Based Music Source Separation Beyond Four Stems*. [Research paper](https://arxiv.org/abs/2612.27220) · [Upstream code](https://github.com/facebookresearch/DeFormer/tree/479901744958475bca09d0c1e52ae088752fb056) · [Model card](https://huggingface.co/facebook/DeFormer) · [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
 
-The checkpoint is excluded from source and binary packages. Users may obtain the [unchanged file](https://huggingface.co/facebook/DeFormer/tree/5e8783ca563f997dc697bc10c0241a1e42d63ee7) directly from Hugging Face. Musicus adapts the reference implementation to Rust. Changes include a fixed tensor index, sample transforms, blockwise CPU inference, one-slot decoding, overlapping windows, cancellation, transport and export. The DeFormer-derived files in `src/deformer/`, the separate `musicus-deformer` executable and the checkpoint remain under CC BY-NC 4.0. See LICENSE-DeFormer.txt. Retain attribution and the notice of changes if sharing. No endorsement by the original authors is implied.
+The checkpoint is excluded from source and binary packages. Users may obtain the [unchanged file](https://huggingface.co/facebook/DeFormer/tree/5e8783ca563f997dc697bc10c0241a1e42d63ee7) directly from Hugging Face. Musicus adapts the reference implementation to Rust. Changes include a fixed tensor index, sample transforms, blockwise CPU inference, Metal and DirectML acceleration, parallel Windows decoding, overlapping windows, cancellation, transport and export. The DeFormer-derived files in `src/deformer/`, the separate `musicus-deformer` executable and the checkpoint remain under CC BY-NC 4.0. See LICENSE-DeFormer.txt. Retain attribution and the notice of changes if sharing. No endorsement by the original authors is implied.
 
 ## HT-Demucs
 
 Copyright © Meta Platforms, Inc. and affiliates. Simon Rouard, Francisco Massa and Alexandre Défossez, *Hybrid Transformers for Music Source Separation*, ICASSP 2023. [Demucs source and MIT license](https://github.com/facebookresearch/demucs) · [Four-stem model](https://huggingface.co/StemSplitio/htdemucs-onnx) · [Six-stem model](https://huggingface.co/StemSplitio/htdemucs-6s-onnx)
 
-ONNX export and model packaging by StemSplit, released under MIT. The bundled fp16-weight files are unchanged. Musicus supplies local session setup, stem ordering, overlap weights and buffering. See LICENSE-Demucs.txt.
+ONNX export and model packaging by StemSplit, released under MIT. The original fp16-weight files are unchanged. The Windows GPU package also includes six graph partitions derived from them. Musicus supplies local session setup, stem ordering, overlap weights and buffering. See LICENSE-Demucs.txt.
 
 ## Audio to MIDI
 
@@ -30,6 +30,7 @@ The Musicus sample bank contains 157 edited recordings under [CC0 1.0](https://c
 
 ## Runtime, codecs and fonts
 
+* The Windows GPU package adds Microsoft ONNX Runtime DirectML 1.22.0 and Microsoft.AI.DirectML 1.15.4. See the ort and dml notices under Licenses.
 * Microsoft ONNX Runtime under MIT. The macOS package uses Microsoft's [1.22.0 arm64 release](https://github.com/microsoft/onnxruntime/releases/tag/v1.22.0). The Windows package uses the [x64 static CRT build of 1.28.2](https://github.com/csukuangfj/onnxruntime-libs/releases/tag/v1.28.2) selected by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/blob/master/cmake/onnxruntime-win-x64.cmake). See the platform-specific ONNX notices and commit identifier. Telemetry is disabled.
 * [Symphonia 0.5.5](https://github.com/pdeljanov/Symphonia) under MPL 2.0. Musicus preserves Matroska DiscardPadding for Opus. MPL-Sources.zip contains the covered source including the change. LICENSE-MPL.txt applies to those files.
 * [Opus](https://opus-codec.org/) by Xiph.Org and contributors, integrated using opusic-sys. See Rust-Notices.txt for its BSD license, other Rust dependencies and font notices. Lato by Łukasz Dziedzic under the SIL Open Font License, see OFL.txt.

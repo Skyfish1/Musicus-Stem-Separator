@@ -108,8 +108,8 @@ impl Separator {
             )
         };
         let energy=click(ui,"energy",rect(footer.left(),y-14.,110.,28.)).on_hover_text(l.t(
-            "Eco nutzt einen CPU-Thread. Boost nutzt bis zu vier und kann den Rechner stärker erwärmen.",
-            "Eco uses one CPU thread. Boost allows up to four, which can produce more heat."));
+            "Eco nutzt einen CPU-Thread. Boost nutzt bis zu vier und bei DeFormer auf unterstützten Macs auch die GPU.",
+            "Eco uses one CPU thread. Boost uses up to four and can accelerate DeFormer with the GPU on supported Macs."));
         if energy.clicked() {
             self.boost = !self.boost
         }
@@ -124,16 +124,34 @@ impl Separator {
         label(
             p,
             pos2(energy.rect.left() + 25., y),
-            if self.boost {
-                "Boost · CPU"
-            } else {
-                "Eco · CPU"
-            },
+            if self.boost { "Boost" } else if cfg!(windows) { "Eco" } else { "Eco · CPU" },
             bold(13.),
             color,
         );
-        if footer.width() > 1050. || !self.monitoring() {
-            label(p, pos2(footer.left() + 123., y), primary, reg(13.), DIM);
+        let offset = 123.;
+        #[cfg(windows)]
+        let offset = if self.gpu.available {
+            let r = rect(footer.left() + 118., y - 14., 88., 28.);
+            let allowed = self.gpu.permits(self.mode);
+            let hit = click(ui, "device", r).on_hover_text(if allowed {
+                l.t("GPU oder CPU für die Trennung wählen. Eco und Boost steuern die CPU-Threads.",
+                    "Switch separation between GPU and CPU. Eco and Boost control CPU threads.")
+            } else {
+                l.t("Dieser Modus ist für diesen Testlauf nur auf der CPU verfügbar.",
+                    "This mode is CPU-only for this test launch.")
+            });
+            if hit.clicked() && allowed {
+                self.gpu.enabled = !self.gpu.enabled;
+            }
+            let gpu = self.gpu.selected(self.mode);
+            let color = if !allowed { DIM } else if gpu { ACCENT } else { MINT };
+            panel(p, r, 7, if hit.hovered() && allowed { HOVER } else { BAR_BG });
+            stroke_dot(p, pos2(r.left() + 13., y), color);
+            label(p, pos2(r.left() + 25., y), if gpu { "GPU" } else { "CPU" }, bold(13.), color);
+            219.
+        } else { offset };
+        if footer.width() - offset > 927. || (!self.monitoring() && footer.width() - offset > 740.) {
+            label(p, pos2(footer.left() + offset, y), primary, reg(13.), DIM);
         }
         let hints = if self.monitoring() {
             l.t("Leertaste   Play / Pause       L   Loop       A   Vergleich       N   MIDI       Z   Zoom       M / S   Mute / Solo","Space   Play / Pause       L   Loop       A   Compare       N   MIDI       Z   Zoom       M / S   Mute / Solo")

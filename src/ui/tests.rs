@@ -200,6 +200,16 @@ fn commands_and_layouts() {
     assert!(ui.app.boost);
     ui.click(86., 808.);
     assert!(!ui.app.boost);
+    #[cfg(windows)]
+    {
+        ui.app.gpu.available = true;
+        ui.app.gpu.enabled = false;
+        ui.click(186., 808.);
+        assert!(ui.app.gpu.selected(Mode::Fast));
+        assert!(!ui.app.boost);
+        ui.click(186., 808.);
+        assert!(!ui.app.gpu.selected(Mode::Fast));
+    }
     ui.click(140., 695.);
     assert_eq!(ui.app.mode, Mode::Fast);
     ui.click(562., 695.);

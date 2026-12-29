@@ -142,6 +142,8 @@ impl Separator {
                         job.task.request_pause(!requested);
                     }
                     let label=if self.boost{"Boost"}else{"Eco"};
+                    #[cfg(windows)]
+                    let label=if job.task.gpu {if self.boost {"GPU + Boost"} else {"GPU + Eco"}} else {label};
                     note(ui,format!("{label}   ·   {} CPU",job.task.threads()));
                 }
             });
