@@ -24,6 +24,17 @@ fn run() -> Result<()> {
     result
 }
 fn main() {
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    if std::env::args_os().nth(1).as_deref() == Some("--metal-available".as_ref()) {
+        unsafe extern "C" {
+            fn musicus_metal_available() -> bool;
+        }
+        // The linked Metal helper checks the OS and creates a temporary command queue.
+        if unsafe { musicus_metal_available() } {
+            println!("metal");
+        }
+        return;
+    }
     if std::env::args_os().nth(1).as_deref() == Some("--musicus-worker".as_ref())
         && let Err(e) = run()
     {

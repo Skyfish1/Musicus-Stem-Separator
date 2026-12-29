@@ -90,6 +90,13 @@ struct Plan {
     }
 };
 
+extern "C" bool musicus_metal_available() {
+    @autoreleasepool {
+        return NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 15
+            && [MTLCreateSystemDefaultDevice() newCommandQueue] != nil;
+    }
+}
+
 // A failed batch never changes the caller's input. Rust retries it on CPU.
 extern "C" bool musicus_metal(float *x, int rows, int t, int d,
                                const float *const *args, const size_t *sizes) {

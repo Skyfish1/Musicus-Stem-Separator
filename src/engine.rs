@@ -509,7 +509,11 @@ impl<'a> Pipe<'a> {
             std::env::current_exe()?
         };
         let mut cmd = Command::new(executable);
-        // The GUI selects DirectML per job. MIDI always stays on CPU.
+        // Explicit GUI device choices override the CLI defaults for this job only.
+        #[cfg(target_os = "macos")]
+        if key == "quality" && let Some(metal) = task.metal {
+            cmd.env("MUSICUS_DEFORMER", if metal { "metal" } else { "cpu" });
+        }
         cmd.env_remove("MUSICUS_GPU_TRIAL");
         #[cfg(windows)]
         if task.gpu && matches!(key, "fast" | "six" | "quality") {

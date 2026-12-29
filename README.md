@@ -1,10 +1,12 @@
-# Musicus Stem Separator 1.4.0
+# Musicus Stem Separator 1.4.1
 
-[Watch the 40-second demo on YouTube](https://youtu.be/nWQdiPyEX-0) · [Download Musicus for Mac and Windows](https://github.com/Skyfish1/Musicus-Stem-Separator/releases/tag/v1.4.0)
+[Watch the 40-second demo on YouTube](https://youtu.be/nWQdiPyEX-0) · [Download Musicus for Mac and Windows](https://github.com/Skyfish1/Musicus-Stem-Separator/releases/tag/v1.4.1)
 
 Split a recording into stems, listen to each part and turn selected tracks into editable MIDI. Choose individual formats or take the whole session to your DAW with the Universal Studio Bundle. Audio processing runs locally.
 
-**New in 1.4.0 — GPU acceleration.** DeFormer-M processed a four-second stereo excerpt in **33.46 seconds on a GeForce RTX 5070 Ti** with GPU + Boost, compared with **578.06 seconds** on a Ryzen 7 7800X3D using four CPU workers. That is **17.28× the throughput** for this window, excluding model loading. All twelve stems passed the numerical comparison. [See the measurements and limits](docs/QA.md#windows-gpu-benchmarks).
+**New in 1.4.1 for Mac** — Choose **Best quality**, then click **CPU** beside **Eco** at the lower left to switch to **GPU**. You can now use Metal with either Eco or Boost.
+
+**Windows GPU performance** — DeFormer-M processed a four-second stereo excerpt in **33.46 seconds on a GeForce RTX 5070 Ti** with GPU + Boost, compared with **578.06 seconds** on a Ryzen 7 7800X3D using four CPU workers. That is **17.28× the throughput** for this window, excluding model loading. All twelve stems passed the numerical comparison. [See the measurements and limits](docs/QA.md#windows-gpu-benchmarks).
 
 [English guide](docs/Guide.md#english-guide) · [Deutsches Handbuch](docs/Guide.md#schnellstart) · [Build from source](docs/Build.md) · [Command line](docs/Guide.md#command-line) · [Credits](CREDITS.md)
 
@@ -24,7 +26,7 @@ The Mac app is ad-hoc signed and unnotarized. Windows binaries are unsigned. You
 ## Choose a processing device
 
 - **Windows** — Select **GPU** and **Boost** at the lower left for maximum throughput. DirectML accelerates Fast, Guitar & piano and DeFormer-M. The device button switches between GPU and CPU. Eco uses one CPU worker and Boost allows up to four. GPU jobs also use the CPU. If separation fails, switch to CPU and retry.
-- **Apple Silicon** — Select **Boost** for Metal acceleration of DeFormer-M on macOS 15 or later. Eco, earlier supported systems, Fast and Guitar & piano use CPU inference.
+- **Apple Silicon** — The app starts in Eco on CPU. Metal requires macOS 15 or later and DeFormer-M. **Boost** allows up to four CPU workers independently of the device choice. Fast and Guitar & piano use CPU. Hover over the dimmed GPU button for details.
 - **Both platforms** — MIDI transcription stays on the CPU. Try a short passage before committing to a long twelve-stem job. A complete song can still take considerable time.
 
 ## First launch

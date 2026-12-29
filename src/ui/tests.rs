@@ -192,6 +192,48 @@ fn time_entry() {
         assert!(parse_time(t).is_none(), "{t}")
     }
 }
+#[cfg(target_os = "macos")]
+#[test]
+fn metal_device_and_cpu_threads_are_independent() {
+    fn job_device(ui: &mut Screen, expected: bool) {
+        ui.app.begin(Action::Separate(ui.app.mode), |_| Err("probe".into()));
+        let job = ui.app.job.take().unwrap();
+        assert_eq!(job.task.metal, Some(expected));
+        assert!(job.result.recv().unwrap().is_err());
+    }
+    let mut ui = Screen::new();
+    ui.app.gpu.available = true;
+    ui.click(1005., 37.);
+    ui.click(140., 695.);
+    ui.click(186., 808.);
+    assert!(!ui.app.gpu.enabled);
+    ui.click(1050., 695.);
+    ui.click(186., 808.);
+    assert!(ui.app.gpu.selected(Mode::Quality));
+    assert!(!ui.app.boost);
+    job_device(&mut ui, true);
+    ui.click(86., 808.);
+    assert!(ui.app.gpu.selected(Mode::Quality) && ui.app.boost);
+    job_device(&mut ui, true);
+    if let Some(path) = std::env::var_os("METAL_PREVIEW") {
+        ui.save(Path::new(&path));
+    }
+    for x in [562., 140.] {
+        ui.click(x, 695.);
+        ui.click(186., 808.);
+        assert!(!ui.app.gpu.selected(ui.app.mode));
+        job_device(&mut ui, false);
+    }
+    ui.click(1050., 695.);
+    assert!(ui.app.gpu.selected(ui.app.mode));
+    ui.click(186., 808.);
+    assert!(!ui.app.gpu.enabled && ui.app.boost);
+    job_device(&mut ui, false);
+    ui.app.gpu.available = false;
+    ui.click(186., 808.);
+    assert!(!ui.app.gpu.enabled);
+}
+
 #[test]
 fn commands_and_layouts() {
     let mut ui = Screen::new();

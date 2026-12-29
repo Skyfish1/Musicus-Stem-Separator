@@ -94,7 +94,7 @@ for backend in cpu metal; do
 done
 ```
 
-Use MUSICUS_DEFORMER=cpu to force CPU inference for a Boost comparison. The Metal test requires a supported device and fails if it falls back to CPU.
+For CLI comparisons, use MUSICUS_DEFORMER=cpu to force CPU inference with --boost. In the Mac app, choose CPU or GPU directly before starting a Best quality job. The Metal test requires a supported device and fails if it falls back to CPU.
 
 ## Developer graph checks
 

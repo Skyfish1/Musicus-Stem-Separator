@@ -27,6 +27,9 @@ mod layout;
 mod mixer;
 #[cfg(windows)]
 mod gpu;
+#[cfg(target_os = "macos")]
+#[path = "ui/metal.rs"]
+mod gpu;
 #[cfg(test)]
 mod tests;
 
@@ -150,7 +153,7 @@ struct Separator {
     cover: TextureHandle,
     mode: Mode,
     boost: bool,
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     gpu: gpu::Choice,
     source: Option<Session>,
     mix: Option<Session>,
@@ -188,12 +191,12 @@ struct Separator {
 impl Separator {
     fn new(ctx: &Context) -> Self {
         fonts(ctx);
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         let gpu = gpu::Choice::detect();
         Self {
             #[cfg(windows)]
             boost: gpu.enabled,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             gpu,
             #[cfg(not(windows))]
             boost: false,
@@ -255,10 +258,18 @@ impl Separator {
         self.dialog = None;
         self.transport.pause();
         let task = Task::for_inference(self.boost);
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         let task = {
             let mut task = task;
-            task.gpu = matches!(kind, Action::Separate(mode) if self.gpu.selected(mode));
+            let selected = matches!(kind, Action::Separate(mode) if self.gpu.selected(mode));
+            #[cfg(windows)]
+            {
+                task.gpu = selected;
+            }
+            #[cfg(target_os = "macos")]
+            {
+                task.metal = Some(selected);
+            }
             task
         };
         let task = Arc::new(task);

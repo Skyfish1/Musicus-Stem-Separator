@@ -92,6 +92,9 @@ pub struct Task {
     boost: bool,
     #[cfg(windows)]
     pub gpu: bool,
+    // None keeps the CLI environment and --boost defaults.
+    #[cfg(target_os = "macos")]
+    pub metal: Option<bool>,
     pause: Mutex<Pause>,
     resume: std::sync::Condvar,
     cancelled: AtomicBool,

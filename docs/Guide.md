@@ -17,7 +17,9 @@ DeFormer-M ist optional und nur für nichtkommerzielle Nutzung vorgesehen. Klick
 
 ### Rechenzeit und Bedienung
 
-Unter Windows wählst du unten links **GPU** oder **CPU** für die Trennung. **Eco** nutzt einen CPU-Thread, **Boost** bis zu vier. Für die höchste gemessene Geschwindigkeit wähle **GPU** und **Boost**. Bei einem GPU-Fehler auf CPU umschalten und erneut starten. Auf Apple Silicon ab macOS 15 nutzt Boost bei DeFormer-M zusätzlich Metal. MIDI bleibt auf der CPU. Die Auswahl gilt für die nächste Berechnung. **Pause** hält nach dem laufenden Rechenblock an. Warte auf **Pausiert**, bevor du von einer unterbrochenen Berechnung ausgehst. **Fortsetzen** macht an dieser Stelle weiter. **Abbrechen** beendet den Worker und lässt die vorherige fertige Fassung bestehen. Der Zwischenstand liegt im Arbeitsspeicher. Vor dem Schließen exportieren.
+Unter Windows wählst du unten links **GPU** oder **CPU** für die Trennung. **Eco** nutzt einen CPU-Thread, **Boost** bis zu vier. Für die höchste gemessene Geschwindigkeit wähle **GPU** und **Boost**. Bei einem GPU-Fehler auf CPU umschalten und erneut starten.
+
+Auf Apple Silicon ab macOS 15 wähle **Beste Qualität** (DeFormer-M). Klicke unten links neben **Eco** auf **CPU**, um auf **GPU** (Metal) umzuschalten. Der Knopf zeigt die gewählte Einstellung. **Eco** und **Boost** regeln unabhängig davon die CPU-Threads. In den anderen Trennmodi ist der GPU-Knopf ausgegraut. Beim Zurückwechseln bleibt die Auswahl erhalten. MIDI bleibt auf der CPU. Die Auswahl gilt für die nächste Berechnung. **Pause** hält nach dem laufenden Rechenblock an. Warte auf **Pausiert**, bevor du von einer unterbrochenen Berechnung ausgehst. **Fortsetzen** macht an dieser Stelle weiter. **Abbrechen** beendet den Worker und lässt die vorherige fertige Fassung bestehen. Der Zwischenstand liegt im Arbeitsspeicher. Vor dem Schließen exportieren.
 
 | Modus | Ergebnis | Wofür er sich anbietet |
 | --- | --- | --- |
@@ -92,7 +94,9 @@ DeFormer-M is optional and restricted to noncommercial use. Select **Musicus →
 
 Choose **EN** at the top. Drop a song, select a passage and click **Separate stems**. Choose **Fast** for drums, bass, vocals and the remaining mix. **Guitar & piano** adds two outputs. **Best quality** runs DeFormer-M with twelve possible sources. Start with a short passage. You can also open up to twelve aligned files and go straight to the mixer.
 
-On Windows, choose **GPU** or **CPU** at the lower left before starting separation. **Eco** uses one CPU worker and **Boost** allows up to four. For the fastest measured DeFormer-M setting choose **GPU** and **Boost**. If a GPU job fails, select CPU and retry. On Apple Silicon with macOS 15 or later, Boost also uses Metal for DeFormer-M. MIDI stays on the CPU. **Pause** waits for the current processing block. **Resume** keeps the work in memory. **Cancel** stops the job. Save before closing the app.
+On Windows, choose **GPU** or **CPU** at the lower left before starting separation. **Eco** uses one CPU worker and **Boost** allows up to four. For the fastest measured DeFormer-M setting choose **GPU** and **Boost**. If a GPU job fails, select CPU and retry.
+
+On Apple Silicon with macOS 15 or later, choose **Best quality** (DeFormer-M). Click **CPU** next to **Eco** at the lower left to switch to **GPU** (Metal). The button shows the selected device. **Eco** and **Boost** control CPU threads independently. The GPU button dims in the other separation modes. Your selection returns when you switch back. MIDI stays on the CPU. **Pause** waits for the current processing block. **Resume** keeps the work in memory. **Cancel** stops the job. Save before closing the app.
 
 Click names to rename tracks. Click the triangle to audition one, **M** to mute, **S** to combine solos, **A** to compare with the input and **N** to transcribe or audition MIDI. Drag a range, **L** loops it, **Z** zooms. A new selection in the mixer affects listening only.
 

@@ -108,8 +108,8 @@ impl Separator {
             )
         };
         let energy=click(ui,"energy",rect(footer.left(),y-14.,110.,28.)).on_hover_text(l.t(
-            "Eco nutzt einen CPU-Thread. Boost nutzt bis zu vier und bei DeFormer auf unterstützten Macs auch die GPU.",
-            "Eco uses one CPU thread. Boost uses up to four and can accelerate DeFormer with the GPU on supported Macs."));
+            "Eco nutzt einen CPU-Thread. Boost nutzt bis zu vier.",
+            "Eco uses one CPU thread. Boost uses up to four."));
         if energy.clicked() {
             self.boost = !self.boost
         }
@@ -124,18 +124,28 @@ impl Separator {
         label(
             p,
             pos2(energy.rect.left() + 25., y),
-            if self.boost { "Boost" } else if cfg!(windows) { "Eco" } else { "Eco · CPU" },
+            if self.boost { "Boost" } else if cfg!(any(windows, target_os = "macos")) { "Eco" } else { "Eco · CPU" },
             bold(13.),
             color,
         );
         let offset = 123.;
-        #[cfg(windows)]
-        let offset = if self.gpu.available {
+        #[cfg(any(windows, target_os = "macos"))]
+        let offset = if cfg!(target_os = "macos") || self.gpu.available {
             let r = rect(footer.left() + 118., y - 14., 88., 28.);
             let allowed = self.gpu.permits(self.mode);
-            let hit = click(ui, "device", r).on_hover_text(if allowed {
+            let hit = if allowed {
+                click(ui, "device", r)
+            } else {
+                ui.interact(r, ui.id().with("device"), Sense::hover())
+            }.on_hover_text(if allowed {
                 l.t("GPU oder CPU für die Trennung wählen. Eco und Boost steuern die CPU-Threads.",
                     "Switch separation between GPU and CPU. Eco and Boost control CPU threads.")
+            } else if cfg!(target_os = "macos") && self.mode != Mode::Quality {
+                l.t("Dieser Modus nutzt die CPU. Für die GPU wähle Beste Qualität (DeFormer-M).",
+                    "This mode uses CPU. Choose Best quality (DeFormer-M) to use the GPU.")
+            } else if cfg!(target_os = "macos") {
+                l.t("Metal ist nicht verfügbar. Erforderlich sind Apple Silicon, macOS 15 oder neuer und der DeFormer-Helfer.",
+                    "Metal unavailable. GPU requires Apple Silicon, macOS 15 or later and the DeFormer helper.")
             } else {
                 l.t("Dieser Modus ist für diesen Testlauf nur auf der CPU verfügbar.",
                     "This mode is CPU-only for this test launch.")
@@ -147,7 +157,7 @@ impl Separator {
             let color = if !allowed { DIM } else if gpu { ACCENT } else { MINT };
             panel(p, r, 7, if hit.hovered() && allowed { HOVER } else { BAR_BG });
             stroke_dot(p, pos2(r.left() + 13., y), color);
-            label(p, pos2(r.left() + 25., y), if gpu { "GPU" } else { "CPU" }, bold(13.), color);
+            label(p, pos2(r.left() + 25., y), if gpu || (!allowed && cfg!(target_os = "macos")) { "GPU" } else { "CPU" }, bold(13.), color);
             219.
         } else { offset };
         if footer.width() - offset > 927. || (!self.monitoring() && footer.width() - offset > 740.) {

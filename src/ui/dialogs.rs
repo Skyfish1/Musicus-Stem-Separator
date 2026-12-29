@@ -143,7 +143,11 @@ impl Separator {
                     }
                     let label=if self.boost{"Boost"}else{"Eco"};
                     #[cfg(windows)]
-                    let label=if job.task.gpu {if self.boost {"GPU + Boost"} else {"GPU + Eco"}} else {label};
+                    let gpu = job.task.gpu;
+                    #[cfg(target_os = "macos")]
+                    let gpu = job.task.metal == Some(true);
+                    #[cfg(any(windows, target_os = "macos"))]
+                    let label=if gpu {if self.boost {"GPU + Boost"} else {"GPU + Eco"}} else {label};
                     note(ui,format!("{label}   ·   {} CPU",job.task.threads()));
                 }
             });
@@ -733,6 +737,8 @@ impl Separator {
                 "    /    HT-Demucs     ·     HT-Demucs 6s     ·     DeFormer-M"
             ),
         );
+        #[cfg(target_os = "macos")]
+        note(ui,l.t("Beste Qualität wählen und unten links von CPU auf GPU umschalten. Metal benötigt Apple Silicon und macOS 15 oder neuer.","Choose Best quality, then click CPU at the lower left to switch to GPU. Metal requires Apple Silicon and macOS 15 or later."));
         note(ui,l.t("Eine Datei zum Trennen öffnen oder bis zu zwölf gleich lange Spuren laden. Lokal, ohne Aufnahme. Eco nutzt einen CPU-Thread, Boost bis zu vier.","Open a song to split, or load up to twelve aligned tracks. Local processing, no recording. Eco uses one CPU thread. Boost uses up to four."));
         ui.add_space(4.);
         accent(ui, l.t("Modell und Ausschnitt", "Model and selection"));
