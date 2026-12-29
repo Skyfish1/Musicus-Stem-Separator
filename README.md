@@ -1,5 +1,7 @@
 # Musicus Stem Separator 1.3
 
+[Watch the 40-second demo on YouTube](https://youtu.be/nWQdiPyEX-0) · [Download Musicus for Mac and Windows](https://github.com/Skyfish1/Musicus-Stem-Separator/releases/tag/v1.3.0)
+
 Split a recording into stems, listen to each part and turn selected tracks into editable MIDI. Choose individual formats or take the whole session to your DAW with the Universal Studio Bundle. Audio processing runs locally on the CPU.
 
 [English guide](docs/Guide.md#english-guide) · [Deutsches Handbuch](docs/Guide.md#schnellstart) · [Build from source](docs/Build.md) · [Command line](docs/Guide.md#command-line) · [Credits](CREDITS.md)
