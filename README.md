@@ -1,14 +1,14 @@
-# Musicus Stem Separator 1.4.1
+# Musicus Stem Separator 1.4.2
 
-[Watch the 40-second demo on YouTube](https://youtu.be/nWQdiPyEX-0) · [Download Musicus for Mac and Windows](https://github.com/Skyfish1/Musicus-Stem-Separator/releases/tag/v1.4.1)
+[Watch the 40-second demo on YouTube](https://youtu.be/nWQdiPyEX-0) · [Download Musicus for Mac and Windows](https://github.com/Skyfish1/Musicus-Stem-Separator/releases/tag/v1.4.2)
 
 Split a recording into stems, listen to each part and turn selected tracks into editable MIDI. Choose individual formats or take the whole session to your DAW with the Universal Studio Bundle. Audio processing runs locally.
 
-**New in 1.4.1 for Mac** — Choose **Best quality**, then click **CPU** beside **Eco** at the lower left to switch to **GPU**. You can now use Metal with either Eco or Boost.
+**New in 1.4.2** — Open the Musicus logo or Help and click **User guide** for the full English manual. Switch to **DE** and choose **Handbuch** for the same instructions in German. Both guides are also included in the downloads for offline use.
 
 **Windows GPU performance** — DeFormer-M processed a four-second stereo excerpt in **33.46 seconds on a GeForce RTX 5070 Ti** with GPU + Boost, compared with **578.06 seconds** on a Ryzen 7 7800X3D using four CPU workers. That is **17.28× the throughput** for this window, excluding model loading. All twelve stems passed the numerical comparison. [See the measurements and limits](docs/QA.md#windows-gpu-benchmarks).
 
-[English guide](docs/Guide.md#english-guide) · [Deutsches Handbuch](docs/Guide.md#schnellstart) · [Build from source](docs/Build.md) · [Command line](docs/Guide.md#command-line) · [Credits](CREDITS.md)
+[English guide](docs/Guide.md) · [Deutsches Handbuch](docs/Guide-DE.md) · [Build from source](docs/Build.md) · [Command line](docs/Guide.md#command-line) · [Credits](CREDITS.md)
 
 ![Six tracks with MIDI preview](docs/MIDI.png)
 
