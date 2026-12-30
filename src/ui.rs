@@ -72,6 +72,14 @@ enum Lang {
     English,
 }
 impl Lang {
+    fn guide_url(self) -> String {
+        format!(
+            "https://github.com/Skyfish1/Musicus-Stem-Separator/blob/v{}/docs/{}",
+            env!("CARGO_PKG_VERSION"),
+            self.t("Guide-DE.md", "Guide.md")
+        )
+    }
+
     fn t<'a>(self, de: &'a str, en: &'a str) -> &'a str {
         if self == Self::German { de } else { en }
     }

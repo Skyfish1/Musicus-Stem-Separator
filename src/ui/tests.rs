@@ -196,7 +196,8 @@ fn time_entry() {
 #[test]
 fn metal_device_and_cpu_threads_are_independent() {
     fn job_device(ui: &mut Screen, expected: bool) {
-        ui.app.begin(Action::Separate(ui.app.mode), |_| Err("probe".into()));
+        ui.app
+            .begin(Action::Separate(ui.app.mode), |_| Err("probe".into()));
         let job = ui.app.job.take().unwrap();
         assert_eq!(job.task.metal, Some(expected));
         assert!(job.result.recv().unwrap().is_err());
@@ -522,4 +523,23 @@ fn bundle_switch_preserves_custom_choices() {
     select(&mut screen, "Einzelformate");
     assert!(!screen.app.formats.bundle);
     assert!(screen.app.formats.wav && !screen.app.formats.dawproject && !screen.app.formats.apple);
+}
+
+#[test]
+fn guide_follows_language_and_release() {
+    let mut language = Lang::German;
+    for file in ["Guide-DE.md", "Guide.md"] {
+        assert!(
+            language
+                .guide_url()
+                .ends_with(&format!("/v{}/docs/{file}", env!("CARGO_PKG_VERSION")))
+        );
+        assert!(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("docs")
+                .join(file)
+                .is_file()
+        );
+        language.flip();
+    }
 }

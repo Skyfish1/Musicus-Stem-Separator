@@ -187,6 +187,9 @@ impl Separator {
             };
             ui.horizontal(|ui| {
                 headline(ui, title);
+                if matches!(which, Dialog::About | Dialog::Info) {
+                    ui.hyperlink_to(l.t("Handbuch", "User guide"), l.guide_url());
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(29.), Sense::hover());
                     if tool(
