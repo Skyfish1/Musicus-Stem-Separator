@@ -26,7 +26,7 @@ impl Take {
 }
 static BANK: LazyLock<[Vec<Take>; 13]> = LazyLock::new(|| {
     let mut bank: [Vec<Take>; 13] = std::array::from_fn(|_| vec![]);
-    let mut data = include_bytes!("../../assets/studio.pcm").as_slice();
+    let mut data = include_bytes!("../../assets/preview.pcm").as_slice();
     while !data.is_empty() {
         let kind = data[0] as usize;
         let layer = data[1];

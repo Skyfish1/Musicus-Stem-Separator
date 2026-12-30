@@ -22,9 +22,9 @@ Changes for Musicus include ONNX conversion and packaging, Rust feature extracti
 
 ## Preview instruments
 
-The Musicus sample bank contains 157 edited recordings under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The bank uses level and tuning adjustments, trimming, filtering and 32 kHz mono PCM. The individual paths, revisions, pitches and recording credits are listed in samples.json. The bundled notices are CC0-meta.txt, CC0-drums.txt and CC0-vsco.txt.
+The Stem Separator MIDI preview bank (`assets/preview.pcm`) contains 147 edited recordings under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The bank uses level and tuning adjustments, trimming, filtering and 32 kHz mono PCM. The individual paths, revisions, pitches and recording credits are listed in samples.json. The bundled notices are CC0-meta.txt, CC0-drums.txt and CC0-vsco.txt.
 
-* 82 piano, bass and guitar recordings from [Meta Open Sound](https://github.com/facebookincubator/Meta-open-sound/tree/a35af6ccc89efbb119778d41d12db03ecafb3889).
+* 72 piano, bass and guitar recordings from [Meta Open Sound](https://github.com/facebookincubator/Meta-open-sound/tree/a35af6ccc89efbb119778d41d12db03ecafb3889).
 * 24 recordings from [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc) by Versilian Studios and Karoryfer.
 * 51 recordings from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) by Versilian Studios.
 
